@@ -107,6 +107,7 @@ nav.tabs{order:-1;border-top:0;border-bottom:1px solid var(--line);display:flex;
 <symbol id="i-rotate" viewBox="0 0 24 24"><g class="ico"><path d="M19.5 12a7.5 7.5 0 1 1-2.4-5.5"/><path d="M19.5 3.8v4.6h-4.6"/></g></symbol>
 <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor"/></symbol>
 <symbol id="i-ext" viewBox="0 0 24 24"><g class="ico"><path d="M14 4h6v6M20 4l-8.5 8.5"/><path d="M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/></g></symbol>
+<symbol id="i-mic" viewBox="0 0 24 24"><g class="ico"><rect x="9" y="3" width="6" height="11.5" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M8.5 21h7"/></g></symbol>
 <symbol id="i-bulb" viewBox="0 0 24 24"><g class="ico"><path d="M9.2 17.5h5.6M10 20.5h4"/><path d="M12 3.2a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.1v.4h5v-.4c0-.8.4-1.5 1.1-2.1A6 6 0 0 0 12 3.2z"/></g></symbol>
 <symbol id="i-eye" viewBox="0 0 24 24"><g class="ico"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></g></symbol>
 </defs>
@@ -131,6 +132,7 @@ nav.tabs{order:-1;border-top:0;border-bottom:1px solid var(--line);display:flex;
 .cbtn{height:52px;min-width:52px;border-radius:14px;border:1px solid #36322d;background:#1b1917;color:#efe9df;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0 14px;font-weight:700;font-size:16px;cursor:pointer}
 .cbtn svg{width:24px;height:24px}
 .cbtn.go{background:#fff5e2;color:#151311;border-color:#fff5e2}
+.cbtn[aria-pressed=true]{background:#e4492c;border-color:#e4492c;color:#fff}
 @media (orientation:landscape) and (min-width:560px){.clock{flex-direction:row}.face.top{transform:none}.cbar{flex-direction:column}}
 </style>
 <section id="v-clock" class="view clock" aria-label="Шахматные часы">
@@ -140,6 +142,7 @@ nav.tabs{order:-1;border-top:0;border-bottom:1px solid var(--line);display:flex;
     <button class="cbtn go" id="c-play" aria-label="Старт"><svg><use href="#i-play"/></svg></button>
     <button class="cbtn" id="c-reset" aria-label="Сбросить часы"><svg><use href="#i-reset"/></svg></button>
     <button class="cbtn" id="c-sound" aria-label="Звук"><svg><use href="#i-sound"/></svg></button>
+    <button class="cbtn" id="c-mic" aria-label="Ходы голосом" aria-pressed="false" hidden><svg><use href="#i-mic"/></svg></button>
   </div>
   <button class="face bottom" id="face0" data-side="0" aria-label="Часы белых"><span class="who">Белые</span><span class="time" id="time0">5:00</span><span class="meta" id="meta0"></span></button>
 </section>
@@ -253,6 +256,24 @@ nav.tabs{order:-1;border-top:0;border-bottom:1px solid var(--line);display:flex;
     .arr .ok line{stroke:var(--ok)}
     .arr .ok polygon{fill:var(--ok)}
     </style>
+    <style>
+    .voice{display:flex;gap:12px;align-items:center;background:var(--panel);border-radius:16px;padding:10px 14px 10px 10px}
+    .vbtn{flex:none;width:56px;height:56px;border-radius:50%;border:0;background:var(--ink);color:var(--bg);display:flex;align-items:center;justify-content:center;cursor:pointer}
+    .vbtn svg{width:26px;height:26px}
+    .vbtn[aria-pressed=true]{background:var(--acc);color:#fff;animation:vpulse 1.6s ease-in-out infinite}
+    .vbtn[disabled]{opacity:.4;cursor:default}
+    @keyframes vpulse{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--acc) 45%,transparent)}50%{box-shadow:0 0 0 9px color-mix(in srgb,var(--acc) 0%,transparent)}}
+    .vtxt{display:flex;flex-direction:column;gap:2px;min-width:0}
+    .vtxt b{font-size:16px;line-height:1.3}
+    .vtxt span{font-size:14px;color:var(--mute);line-height:1.4;overflow-wrap:anywhere}
+    .vcands{display:flex;flex-wrap:wrap;gap:8px}
+    .vcands .btn{font-size:17px}
+    </style>
+    <div class="voice" id="voice">
+      <button class="vbtn" id="v-btn" aria-pressed="false" aria-label="Голосовой ввод ходов" disabled><svg><use href="#i-mic"/></svg></button>
+      <div class="vtxt"><b id="v-state">Ходы голосом</b><span id="v-heard">Проверяю, доступен ли микрофон…</span></div>
+    </div>
+    <div class="vcands" id="v-cands" hidden></div>
     <div class="card coach" id="coach">
       <h2><svg><use href="#i-bulb"/></svg>Помощник</h2>
       <p class="lead" id="coach-lead">Разберёт партию: где были упущенные шансы и какие ходы получились сильными. В конце партии появится сам, но спросить можно в любой момент.</p>
@@ -272,7 +293,7 @@ nav.tabs{order:-1;border-top:0;border-bottom:1px solid var(--line);display:flex;
     <div class="card cam" id="cam">
       <div id="cam-off">
         <h2><svg><use href="#i-eye"/></svg>Камера следит за доской</h2>
-        <p class="mute">Закрепите телефон над доской, чтобы она целиком была в кадре. Приложение запомнит расстановку и само запишет ходы — даже взятия, рокировки и взятие на проходе.</p>
+        <p class="mute">Поставьте телефон сбоку от доски, приподняв на 25–30 см, или над ней — главное, чтобы доска целиком была в кадре. Приложение запомнит расстановку и само запишет ходы — даже взятия, рокировки и взятие на проходе.</p>
         <div class="row">
           <label class="btn primary" for="cam-file"><svg><use href="#i-video"/></svg>Видео партии</label>
           <input type="file" id="cam-file" accept="video/*" hidden>
@@ -1631,6 +1652,127 @@ var Review = (function () {
 })();
 </script>
 <script>
+/* Голосовой ввод: русская фраза → легальный ход («конь эф три», «е два е четыре», «рокировка», «отмена») */
+var Voice = (function () {
+  'use strict';
+  var NUM = { 'один': 1, 'одна': 1, 'одну': 1, 'раз': 1, 'два': 2, 'две': 2, 'три': 3, 'четыре': 4, 'пять': 5, 'шесть': 6, 'семь': 7, 'восемь': 8 };
+  var FILES = {
+    a: ['a', 'а', 'аа'],
+    b: ['b', 'б', 'бэ', 'бе', 'би', 'бэй'],
+    c: ['c', 'с', 'ц', 'це', 'цэ', 'си', 'сэ', 'се'],
+    d: ['d', 'д', 'дэ', 'де', 'ди', 'дэй'],
+    e: ['e', 'е', 'э', 'еэ'],
+    f: ['f', 'ф', 'эф', 'эфф', 'эфе', 'еф'],
+    g: ['g', 'г', 'ж', 'же', 'жэ', 'джи', 'гэ', 'ге', 'джей'],
+    h: ['h', 'х', 'аш', 'ха', 'эйч', 'аж', 'аша']
+  };
+  var FILE_OF = {};
+  Object.keys(FILES).forEach(function (f) { FILES[f].forEach(function (w) { FILE_OF[w] = f; }); });
+  var PIECE = [[/^корол(ь|я|ем|ём|е|ю)?$/, 'k'], [/^(ферз|королев)/, 'q'], [/^(ладь|тур[аыу]?$)/, 'r'], [/^(слон|офицер)/, 'b'],
+    [/^(кон(ь|я|ем|ём|е|и|ю)?$|лошад)/, 'n'], [/^пеш(к|еч)/, 'p']];
+  var NAME_ACC = { k: 'короля', q: 'ферзя', r: 'ладью', b: 'слона', n: 'коня', p: 'пешку' };
+
+  function word(w) {
+    if (/^[1-8]$/.test(w)) return { t: 'd', v: +w };
+    if (NUM[w]) return { t: 'd', v: NUM[w] };
+    if (FILE_OF[w]) return { t: 'f', v: FILE_OF[w] };
+    for (var i = 0; i < PIECE.length; i++) if (PIECE[i][0].test(w)) return { t: 'p', v: PIECE[i][1] };
+    if (/^рокиров/.test(w)) return { t: 'castle', v: null };
+    if (/^(бер|бь|бил|взя|взят|ест|съе|x$|икс|забир)/.test(w)) return { t: 'x' };
+    if (/^коротк/.test(w)) return { t: 'side', v: 'k' };
+    if (/^длинн/.test(w)) return { t: 'side', v: 'q' };
+    if (/^превра/.test(w)) return { t: 'promo' };
+    if (/^(отмен|назад|верни|вернуть)/.test(w)) return { t: 'undo' };
+    return null;
+  }
+  // Текст → токены: поля, фигуры, рокировка, превращение, отмена
+  function tokenize(text) {
+    var t = String(text || '').toLowerCase().replace(/ё/g, 'е')
+      .replace(/(\d)(?=\d)/g, '$1 ')
+      .replace(/([^\s\d])(?=\d)/g, '$1 ').replace(/(\d)(?=[^\s\d])/g, '$1 ')
+      .replace(/[-–—,.;:!?()«»"'\/\\]+/g, ' ');
+    var raw = t.split(/\s+/).filter(Boolean);
+    var out = [];
+    raw.forEach(function (w) {
+      var x = word(w);
+      if (!x && /^[a-h][1-8]$/.test(w)) x = { t: 'sq', v: w };
+      if (x) out.push(x);
+    });
+    var tk = [];
+    for (var i = 0; i < out.length; i++) {
+      var a = out[i], b = out[i + 1];
+      if (a.t === 'f' && b && b.t === 'd') { tk.push({ t: 'sq', v: Chess.sqIdx(a.v + b.v) }); i++; }
+      else if (a.t === 'sq') tk.push({ t: 'sq', v: Chess.sqIdx(a.v) });
+      else if (a.t !== 'd') tk.push(a);
+    }
+    return tk;
+  }
+  // Разобрать фразу в позиции pos: { moves: [...], ambiguous: [...], undo, error }
+  function parse(text, pos) {
+    var tk = tokenize(text), res = { moves: [], text: text }, p = pos, i = 0;
+    if (tk.some(function (x) { return x.t === 'undo'; }) && !tk.some(function (x) { return x.t === 'sq' || x.t === 'castle'; })) { res.undo = true; return res; }
+    function push(m) { res.moves.push(m); p = p.play(m); }
+    while (i < tk.length) {
+      var t = tk[i];
+      if (t.t === 'castle' || t.t === 'side') {
+        var win = tk.slice(i, i + 3), c = win.filter(function (x) { return x.t === 'castle'; })[0];
+        if (!c) { i++; continue; }
+        var side = c.v || (win.filter(function (x) { return x.t === 'side'; })[0] || {}).v || null;
+        var cs = p.legal().filter(function (m) { return m.castle && (!side || m.castle === side); });
+        var used = 0;
+        for (var j = i; j < Math.min(tk.length, i + 3) && (tk[j].t === 'castle' || tk[j].t === 'side'); j++) used++;
+        i += Math.max(1, used);
+        if (cs.length === 1) { push(cs[0]); continue; }
+        if (cs.length > 1) { res.ambiguous = cs; res.at = p; return res; }
+        res.error = 'Рокировка сейчас невозможна';
+        return res;
+      }
+      var k = i, piece = null, hint = null, sqs = [], promo = null;
+      if (tk[k] && tk[k].t === 'p') {
+        piece = tk[k].v; k++;
+        if (tk[k] && tk[k].t === 'f' && tk[k + 1] && tk[k + 1].t === 'sq') { hint = tk[k].v; k++; }
+      } else if (tk[k] && tk[k].t === 'f' && tk[k + 1] && tk[k + 1].t === 'x' && tk[k + 2] && tk[k + 2].t === 'sq') { hint = tk[k].v; k += 2; }
+      while (tk[k] && tk[k].t === 'x') k++;
+      var firstSq = k;
+      while (tk[k] && (tk[k].t === 'sq' || tk[k].t === 'x') && sqs.length < 2) { if (tk[k].t === 'sq') sqs.push(tk[k].v); k++; }
+      if (tk[k] && tk[k].t === 'promo') k++;
+      if (tk[k] && tk[k].t === 'p' && sqs.length) { var last = sqs[sqs.length - 1] >> 3; if (last === 0 || last === 7) { promo = tk[k].v; k++; } }
+      if (!sqs.length) { i = Math.max(i + 1, k); continue; }
+      var legal = p.legal(), cand = [];
+      if (sqs.length === 2) {
+        cand = legal.filter(function (m) { return m.from === sqs[0] && (m.to === sqs[1] || (m.castle && m.rookFrom === sqs[1])); });
+        if (!cand.length) { sqs = [sqs[0]]; k = firstSq + 1; if (promo) promo = null; }
+      }
+      if (sqs.length === 1) {
+        var to = sqs[0];
+        cand = legal.filter(function (m) { return !m.castle && m.to === to; });
+        if (piece) cand = cand.filter(function (m) { return Chess.typeOf(m.piece) === piece; });
+        else { var pw = cand.filter(function (m) { return Chess.typeOf(m.piece) === 'p'; }); if (pw.length) cand = pw; }
+        if (hint) cand = cand.filter(function (m) { return Chess.FILES[m.from & 7] === hint; });
+      }
+      if (cand.some(function (m) { return m.promo; })) { var want = promo || 'q'; cand = cand.filter(function (m) { return !m.promo || m.promo === want; }); }
+      if (cand.length === 1) { push(cand[0]); i = k; continue; }
+      if (cand.length > 1) { res.ambiguous = cand; res.at = p; return res; }
+      res.error = 'Такого хода нет';
+      return res;
+    }
+    if (!res.moves.length && !res.ambiguous && !res.error) res.error = 'Не услышал ход';
+    return res;
+  }
+  // Несколько вариантов распознавания: берём первый, где получился ход
+  function best(texts, pos) {
+    var first = null;
+    for (var i = 0; i < texts.length; i++) {
+      var r = parse(texts[i], pos);
+      if (!first) first = r;
+      if (r.undo || r.moves.length || r.ambiguous) return r;
+    }
+    return first || { moves: [], error: 'Не услышал ход' };
+  }
+  return { tokenize: tokenize, parse: parse, best: best, NAME_ACC: NAME_ACC };
+})();
+</script>
+<script>
 {
 'use strict';
 const C = Chess, V = Vision;
@@ -2007,7 +2149,8 @@ function playMove(m, src, at) {
   state.sel = null; state.view = null;
   if (src !== 'video') clockOnMove(before.turn === 'w' ? 0 : 1, at);
   renderBoardView(m);
-  if (src === 'hand') cam.onManualMove();
+  if (src === 'hand' || src === 'voice') cam.onManualMove();
+  if (src !== 'voice') voiceCands(null);
   save();
 }
 function undo() {
@@ -2260,7 +2403,7 @@ function calibUI() {
     'Нажмите на 4 угла игрового поля — по краю клеток, без рамки. Уголки можно двигать.',
     'Проверьте подписи a1 и h8. Если они не на своих местах — «Повернуть».'
   ] : [
-    'Закрепите телефон неподвижно, лучше прямо над доской, при ровном свете.',
+    'Поставьте телефон неподвижно: сбоку, приподняв на 25–30 см, или над доской. Лежать почти плашмя он не должен.',
     'Нажмите на 4 угла игрового поля — по краю клеток, без рамки. Уголки можно двигать.',
     'Проверьте подписи a1 и h8. На доске должна стоять та же позиция, что в приложении.'
   ]);
@@ -2764,6 +2907,124 @@ $('#coach-moments').addEventListener('click', (e) => {
   $('#board').scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' });
 });
 
+/* ---------- ходы голосом ---------- */
+const voice = { on: false, rec: null, dict: null, mode: null, restartT: 0, cands: [] };
+const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+const HINT = 'Говорите ходы: «конь эф три», «е два е четыре», «рокировка». «Отмена» — вернуть ход.';
+function vState(title, sub) { $('#v-state').textContent = title; $('#v-heard').textContent = sub == null ? '' : sub; }
+function voiceUI() {
+  const ok = !!voice.mode, btn = $('#v-btn'), cm = $('#c-mic');
+  btn.disabled = !ok;
+  btn.setAttribute('aria-pressed', String(voice.on));
+  cm.hidden = !ok;
+  cm.setAttribute('aria-pressed', String(voice.on));
+  if (!ok) vState('Ходы голосом', inClaudeView() ? 'Здесь микрофон недоступен. Голос работает на сайте приложения в Safari или Chrome.' : 'Этот браузер не умеет распознавать речь. Откройте сайт в Safari или Chrome.');
+  else if (!voice.on) vState('Ходы голосом', HINT);
+}
+function inClaudeView() { return !!(window.claude && window.claude.use); }
+function voiceSetup() {
+  if (inClaudeView()) {
+    window.claude.use('dictation').then((d) => {
+      if (d) {
+        voice.dict = d; voice.mode = 'dict';
+        d.onPartial((u) => { if (voice.on) vState('Слушаю…', u && u.text); });
+        d.onFinal((u) => { if (u && u.text) heard([u.text]); });
+        d.onState((u) => { if (u && u.state === 'idle' && voice.on) { voice.on = false; voiceUI(); } });
+      }
+      voiceUI();
+    }).catch(() => voiceUI());
+  } else if (SpeechRec) voice.mode = 'web';
+  voiceUI();
+}
+function webStart() {
+  const rec = new SpeechRec();
+  rec.lang = 'ru-RU'; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 3;
+  rec.onresult = (e) => {
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const r = e.results[i];
+      if (r.isFinal) heard(Array.from(r).map((a) => a.transcript));
+      else if (r[0]) vState('Слушаю…', r[0].transcript);
+    }
+  };
+  rec.onerror = (e) => {
+    const err = e && e.error;
+    if (err === 'no-speech' || err === 'aborted') return;
+    if (err === 'not-allowed' || err === 'service-not-allowed') { voiceStop(); vState('Нет доступа к микрофону', 'Разрешите микрофон для этого сайта. На iPhone ещё должна быть включена «Диктовка» в настройках клавиатуры.'); return; }
+    if (err === 'audio-capture') { voiceStop(); vState('Микрофон не найден', 'Проверьте, что микрофон не занят другим приложением.'); return; }
+    if (err === 'network') vState('Нет связи с распознаванием речи', 'Проверьте интернет.');
+  };
+  rec.onend = () => {
+    if (!voice.on) return;
+    clearTimeout(voice.restartT);
+    voice.restartT = setTimeout(() => {
+      if (!voice.on) return;
+      try { rec.start(); } catch (err) { voiceStop(); vState('Микрофон выключился', 'Нажмите на микрофон, чтобы слушать снова.'); }
+    }, 250);
+  };
+  voice.rec = rec;
+  rec.start();
+}
+function voiceStart() {
+  if (!voice.mode || voice.on) return;
+  voice.on = true; voiceUI(); vState('Слушаю…', HINT);
+  try {
+    if (voice.mode === 'web') webStart();
+    else voice.dict.start().catch((e) => { voice.on = false; voiceUI(); if (e && e.code === 'not_granted') vState('Нет разрешения на голос', 'Можно ставить ходы касанием.'); });
+  } catch (e) { voice.on = false; voiceUI(); vState('Не получилось включить микрофон', 'Попробуйте ещё раз.'); return; }
+  wake(true);
+}
+function voiceStop() {
+  voice.on = false; clearTimeout(voice.restartT);
+  try { if (voice.rec) voice.rec.stop(); } catch (e) { /* уже остановлен */ }
+  try { if (voice.dict && voice.mode === 'dict') voice.dict.stop(); } catch (e) { /* уже остановлен */ }
+  voice.rec = null;
+  voiceUI();
+  if (!clock.running && cam.stage !== 'track') wake(false);
+}
+function voiceToggle() { if (voice.on) voiceStop(); else voiceStart(); }
+function voiceCands(list, pos) {
+  voice.cands = list;
+  const box = $('#v-cands');
+  box.innerHTML = list ? list.map((m, i) => `<button class="btn" data-i="${i}">${sanHTML(pos.san(m))}</button>`).join('') : '';
+  box.hidden = !list;
+}
+function heard(alts) {
+  const text = (alts && alts[0] || '').trim();
+  if (!text) return;
+  const said = '«' + text + '»';
+  if (game.status().over) { vState('Партия окончена', said); return; }
+  const r = Voice.best(alts, game.cur);
+  if (r.undo) {
+    if (game.ply) { undo(); vState('Отменил ход', said); beep(520, 0.08, 0.05, 'sine'); } else vState('Отменять нечего', said);
+    voiceCands(null);
+    return;
+  }
+  r.moves.forEach((m) => playMove(m, 'voice'));
+  if (r.ambiguous) { voiceCands(r.ambiguous, game.cur); vState('Какой именно ход?', said + ' — нажмите нужный или скажите точнее.'); beep(400, 0.1, 0.05, 'sine'); return; }
+  if (r.moves.length) {
+    voiceCands(null);
+    const done = game.sans.slice(-r.moves.length).map(Review.ruSAN).join(' ');
+    vState('Записал: ' + done, said);
+    if (state.tab !== 'board') toast('Записал: ' + done);
+    beep(660, 0.09, 0.05, 'sine'); buzz(20);
+    return;
+  }
+  vState(r.error === 'Такого хода нет' ? 'Такого хода нет' : 'Не понял ход', said + ' — скажите, например: «конь эф три».');
+  if (state.tab !== 'board') toast('Не понял: ' + said);
+  beep(300, 0.14, 0.05, 'sine');
+}
+$('#v-btn').addEventListener('click', voiceToggle);
+$('#c-mic').addEventListener('click', voiceToggle);
+$('#v-cands').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b || !voice.cands[+b.dataset.i]) return;
+  const m = voice.cands[+b.dataset.i];
+  if (game.cur.legal().indexOf(m) < 0) { voiceCands(null); return; }
+  playMove(m, 'voice');
+  voiceCands(null);
+  vState('Записал: ' + Review.ruSAN(game.sans[game.ply - 1]), '');
+});
+
 /* ---------- сохранение и вкладки ---------- */
 function snapshot() {
   return {
@@ -2879,6 +3140,7 @@ function start(hot) {
   const h = (location.hash || '').slice(1);
   show(TABS[h] ? h : state.tab);
   clockChanged();
+  voiceSetup();
   requestAnimationFrame(frame);
 }
 window.__chess = { get sans() { return game.sans.slice(); }, get ply() { return game.ply; }, cam, state, clock, get game() { return game; } };
